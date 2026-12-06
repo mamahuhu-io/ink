@@ -1,0 +1,227 @@
+name: Ink production release
+
+on:
+  push:
+    tags: ['v[0-9]*.[0-9]*.[0-9]*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ink-production-release
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ github.ref_name }}
+  NODE_OPTIONS: --max-old-space-size=6144
+
+jobs:
+  checks:
+    if: github.repository == 'mamahuhu-io/ink'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      channel: ${{ steps.release.outputs.channel }}
+      metadata_asset: ${{ steps.release.outputs.metadata_asset }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.21.1'
+      - run: node --test scripts/release-production.test.mjs
+      - name: Require resolved third-party distribution rights
+        run: node scripts/release-production.mjs check
+      - id: release
+        run: node scripts/release-production.mjs outputs >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: checks
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target: aarch64-apple-darwin
+            label: macos-arm64
+            bundles: app,dmg
+          - os: macos-15
+            target: x86_64-apple-darwin
+            label: macos-x64
+            bundles: app,dmg
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+            label: windows-x64
+            bundles: nsis
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            label: linux-x64
+            bundles: appimage,deb,rpm
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    env:
+      BUILD_TARGET: ${{ matrix.target }}
+      BUILD_LABEL: ${{ matrix.label }}
+      BUILD_BUNDLES: ${{ matrix.bundles }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.21.1'
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8
+        with:
+          toolchain: 1.88.0
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: src-tauri -> target
+          key: production-${{ matrix.target }}
+      - name: Linux prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libsoup-3.0-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2 rpm fcitx5-frontend-gtk3
+      - run: pnpm install --frozen-lockfile
+      - name: Prepare official release identity, links and update channel
+        shell: bash
+        run: |
+          node scripts/release-production.mjs prepare
+          node scripts/release-production.mjs rust-env >> "$GITHUB_ENV"
+      - name: Build Linux and Windows signed updates
+        if: runner.os != 'macOS'
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          test -n "$TAURI_SIGNING_PRIVATE_KEY"
+          pnpm tauri build --target "$BUILD_TARGET" --bundles "$BUILD_BUNDLES"
+      - name: Build signed and notarized macOS application
+        if: runner.os == 'macOS'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          for key in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID TAURI_SIGNING_PRIVATE_KEY; do
+            test -n "${!key}" || { echo "Missing required signing credential: $key"; exit 1; }
+          done
+          KEYCHAIN_PATH="$RUNNER_TEMP/ink-production.keychain-db"
+          CERT_PATH="$RUNNER_TEMP/ink-production.p12"
+          trap 'security delete-keychain "$KEYCHAIN_PATH"; rm -f "$CERT_PATH"' EXIT
+          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$CERT_PATH"
+          KEYCHAIN_PASSWORD=$(openssl rand -hex 24)
+          echo "::add-mask::$KEYCHAIN_PASSWORD"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH" "$HOME/Library/Keychains/login.keychain-db"
+          pnpm tauri build --target "$BUILD_TARGET" --bundles "$BUILD_BUNDLES"
+          APP="src-tauri/target/$BUILD_TARGET/release/bundle/macos/Ink.app"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          xcrun stapler validate "$APP"
+          spctl --assess --type execute --verbose=2 "$APP"
+      - name: Collect exact platform payloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p staged
+          BUNDLE="src-tauri/target/$BUILD_TARGET/release/bundle"
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            cp "$BUNDLE"/macos/*.app.tar.gz "staged/$BUILD_LABEL--Ink.app.tar.gz"
+            cp "$BUNDLE"/macos/*.app.tar.gz.sig "staged/$BUILD_LABEL--Ink.app.tar.gz.sig"
+            cp "$BUNDLE"/dmg/*.dmg "staged/$BUILD_LABEL--Ink.dmg"
+          elif [[ "$RUNNER_OS" == Windows ]]; then
+            cp "$BUNDLE"/nsis/*.exe staged/windows-x64--Ink.exe
+            cp "$BUNDLE"/nsis/*.exe.sig staged/windows-x64--Ink.exe.sig
+          else
+            cp "$BUNDLE"/appimage/*.AppImage staged/linux-x64--Ink.AppImage
+            cp "$BUNDLE"/appimage/*.AppImage.sig staged/linux-x64--Ink.AppImage.sig
+            cp "$BUNDLE"/deb/*.deb staged/linux-x64--Ink.deb
+            cp "$BUNDLE"/rpm/*.rpm staged/linux-x64--Ink.rpm
+          fi
+          for asset in staged/*; do test -s "$asset"; done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: production-${{ matrix.label }}
+          path: staged/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [checks, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_CHANNEL: ${{ needs.checks.outputs.channel }}
+      METADATA_ASSET: ${{ needs.checks.outputs.metadata_asset }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.21.1'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: production-*
+          path: artifacts
+          merge-multiple: true
+      - run: node scripts/release-production.mjs metadata
+      - name: Generate checksums
+        working-directory: release-output
+        run: sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .
+      - name: Publish complete release or reuse its immutable metadata
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" --json isDraft > release-state.json 2> release-state.err; then
+            IS_DRAFT=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("release-state.json")).isDraft)')
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "Ink $RELEASE_TAG" --generate-notes
+            IS_DRAFT=true
+          fi
+          if [[ "$IS_DRAFT" == true ]]; then
+            gh release upload "$RELEASE_TAG" release-output/* --clobber
+            if [[ "$RELEASE_CHANNEL" == stable ]]; then
+              gh release edit "$RELEASE_TAG" --draft=false --prerelease=false --latest
+            else
+              gh release edit "$RELEASE_TAG" --draft=false --prerelease --latest=false
+            fi
+          else
+            gh release download "$RELEASE_TAG" --pattern source.json --output published-source.json
+            node scripts/release-production.mjs verify-published
+            gh release download "$RELEASE_TAG" --pattern "$METADATA_ASSET" --dir release-output --clobber
+          fi
+      - name: Advance independent channel without rolling back versions
+        run: |
+          set -euo pipefail
+          CHANNEL_PATH="repos/$GITHUB_REPOSITORY/contents/.github/update-channel/ink-v2/$RELEASE_CHANNEL/latest.json"
+          if ! gh api "$CHANNEL_PATH" > channel-response.json 2> channel-error.txt; then
+            grep -q 'HTTP 404' channel-error.txt || { cat channel-error.txt; exit 1; }
+            printf '{}\n' > channel-response.json
+          fi
+          node scripts/release-production.mjs promotion
+          PROMOTE=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("channel-promotion.json")).shouldPromote)')
+          if [[ "$PROMOTE" == true ]]; then
+            gh api --method PUT "$CHANNEL_PATH" --input channel-request.json > /dev/null
+          fi

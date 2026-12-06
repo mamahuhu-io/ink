@@ -1,0 +1,22 @@
+{
+  "reviewDate": "2026-12-06",
+  "blockers": [
+    {
+      "id": "ironcalc-workbook-license-provenance",
+      "status": "resolved",
+      "packages": [
+        "@ironcalc/workbook@0.5.7"
+      ],
+      "reason": "The published package omits its license and source repository. Current upstream declares MIT OR Apache-2.0, but the npm gitHead could not be matched to the upstream repository. Exact-version provenance requires confirmation.",
+      "resolution": "Reviewed official npm publisher/artifact integrity, 48 matching installed files, identical historical upstream README, and upstream manifests with only expected release substitutions. Added the historical upstream MIT/Apache license texts. See workbook-license-review.json; no exact npm gitHead match is claimed.",
+      "evidence": "workbook-license-review.json"
+    },
+    {
+      "id": "cross-platform-license-review",
+      "status": "resolved",
+      "reason": "Rust license inventory covers macOS metadata only; target-specific license texts and compatibility review remain pending.",
+      "resolution": "Collected all 626 non-root Cargo.lock packages across all targets with declared licenses and available bundled/upstream legal texts, including AUTHORS/COPYRIGHT and vendored notices. No locked package is missing. MIT/Apache alternatives are available for optional LGPL alternatives; MPL notices and upstream source links are retained.",
+      "evidence": "rust-licenses.json"
+    }
+  ]
+}

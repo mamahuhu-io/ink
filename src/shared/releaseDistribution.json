@@ -1,0 +1,21 @@
+{
+  "repository": "mamahuhu-io/ink",
+  "productName": "Ink",
+  "identifier": "io.mamahuhu.ink",
+  "feedBaseUrl": "https://raw.githubusercontent.com/mamahuhu-io/ink/main/.github/update-channel/ink-v2",
+  "metadataAssets": {
+    "stable": "ink-v2-stable-latest.json",
+    "alpha": "ink-v2-alpha-latest.json"
+  },
+  "publicKey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDEzMENEMTlEQjBEQkNBNUIKUldSYnl0dXduZEVNRStiK3JJRlVPTkQvSWxjZFV4eHFSMndYei9mMmJ6SmdXQ2x5UjdWc0lhcnEK",
+  "links": {
+    "VITE_INK_DOCS_URL": "https://github.com/mamahuhu-io/ink/blob/main/site/index.md",
+    "VITE_INK_FIRST_LAUNCH_DOCS_URL": "https://github.com/mamahuhu-io/ink/blob/main/site/start/first-launch.md",
+    "VITE_INK_FEEDBACK_URL": "https://github.com/mamahuhu-io/ink/issues/new",
+    "VITE_INK_DISCUSSIONS_URL": "",
+    "VITE_INK_CONTRIBUTING_URL": "https://github.com/mamahuhu-io/ink/blob/main/CONTRIBUTING.md",
+    "VITE_INK_ISSUES_URL": "https://github.com/mamahuhu-io/ink/issues",
+    "VITE_INK_CONTRIBUTIONS_URL": "https://github.com/mamahuhu-io/ink/pulls",
+    "VITE_INK_RELEASE_NOTES_URL": "https://github.com/mamahuhu-io/ink/releases"
+  }
+}

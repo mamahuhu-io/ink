@@ -1,0 +1,15 @@
+{
+  "package": "@ironcalc/workbook@0.5.7",
+  "registryArtifact": "https://registry.npmjs.org/@ironcalc/workbook/-/workbook-0.5.7.tgz",
+  "integrity": "sha512-RHRsh9OkRSs2MU3aDcyjS87mS+OxaQSZsk1gEcsOHmsn9Y0N1o8zUGJPsaniZ7FTCRry8AXZArQq7D3z/dhhgQ==",
+  "installedFilesMatched": 48,
+  "mismatches": [],
+  "officialPublisher": "n.hatcher",
+  "upstreamRevision": "8ed88e144587f9f6e0a85351de4d7968378c653b",
+  "upstreamReadmeMatches": true,
+  "manifestDifferences": [
+    "release version",
+    "local WASM path replaced with published WASM version"
+  ],
+  "gitHeadCaveat": "npm gitHead is not reachable from current public upstream history; no exact gitHead match is claimed."
+}

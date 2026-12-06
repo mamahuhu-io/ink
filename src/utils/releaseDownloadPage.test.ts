@@ -6,86 +6,40 @@ import {
   resolveStableDownloadTargets,
 } from './releaseDownloadPage'
 
-describe('release workflow macOS artifact names', () => {
-  function countOccurrences(input: string, value: string): number {
-    return input.split(value).length - 1
+describe('official production release workflow', () => {
+  function workflow(): string {
+    return readFileSync('.github/workflows/release-production.yml', 'utf8')
   }
 
-  it('publishes versioned Silicon and Intel artifact names', () => {
-    const alphaWorkflow = readFileSync(`${process.cwd()}/.github/workflows/release.yml`, 'utf8')
-    const stableWorkflow = readFileSync(
-      `${process.cwd()}/.github/workflows/release-stable.yml`,
-      'utf8',
-    )
-
-    expect(alphaWorkflow).toContain(
-      'Ink_${{ needs.version.outputs.version }}_macOS_Silicon.app.tar.gz',
-    )
-    expect(alphaWorkflow).toContain(
-      'Ink_${{ needs.version.outputs.version }}_macOS_Intel.app.tar.gz',
-    )
-    expect(stableWorkflow).toContain(
-      'Ink_${{ needs.version.outputs.version }}_macOS_Silicon.app.tar.gz',
-    )
-    expect(stableWorkflow).toContain(
-      'Ink_${{ needs.version.outputs.version }}_macOS_Intel.app.tar.gz',
-    )
-    expect(stableWorkflow).toContain(
-      'Ink_${{ needs.version.outputs.version }}_macOS_Silicon.dmg',
-    )
-    expect(stableWorkflow).toContain(
-      'Ink_${{ needs.version.outputs.version }}_macOS_Intel.dmg',
-    )
+  it('collects separate Silicon and Intel installers and signed update archives', () => {
+    const release = workflow()
+    expect(release).toContain('target: aarch64-apple-darwin')
+    expect(release).toContain('label: macos-arm64')
+    expect(release).toContain('target: x86_64-apple-darwin')
+    expect(release).toContain('label: macos-x64')
+    expect(release).toContain('staged/$BUILD_LABEL--Ink.app.tar.gz')
+    expect(release).toContain('staged/$BUILD_LABEL--Ink.app.tar.gz.sig')
+    expect(release).toContain('staged/$BUILD_LABEL--Ink.dmg')
   })
 
-  it('passes the computed build version to Sentry release env for packaged apps', () => {
-    const artifactWorkflow = readFileSync(
-      `${process.cwd()}/.github/workflows/release-build-artifacts.yml`,
-      'utf8',
-    )
-    const releaseEnv = 'VITE_INK_SENTRY_RELEASE: ${{ inputs.version }}'
-
-    expect(countOccurrences(artifactWorkflow, releaseEnv)).toBe(3)
+  it('prepares the official identity and update channel before packaging', () => {
+    const release = workflow()
+    expect(release).toContain('RELEASE_TAG: ${{ github.ref_name }}')
+    expect(release).toContain('node scripts/release-production.mjs prepare')
+    expect(release).toContain('node scripts/release-production.mjs rust-env >> "$GITHUB_ENV"')
+    expect(release.indexOf('node scripts/release-production.mjs prepare'))
+      .toBeLessThan(release.indexOf('pnpm tauri build'))
   })
 
-  it('keeps Windows Authenticode optional while certificate provisioning is pending', () => {
-    const alphaWorkflow = readFileSync(`${process.cwd()}/.github/workflows/release.yml`, 'utf8')
-    const stableWorkflow = readFileSync(
-      `${process.cwd()}/.github/workflows/release-stable.yml`,
-      'utf8',
-    )
-    const artifactWorkflow = readFileSync(
-      `${process.cwd()}/.github/workflows/release-build-artifacts.yml`,
-      'utf8',
-    )
-    const signingScript = readFileSync(
-      `${process.cwd()}/.github/scripts/configure-windows-authenticode.ps1`,
-      'utf8',
-    )
-
-    expect(alphaWorkflow).not.toContain('require_windows_authenticode')
-    expect(stableWorkflow).not.toContain('require_windows_authenticode')
-    expect(artifactWorkflow).not.toContain('require_windows_authenticode')
-    expect(artifactWorkflow).toContain('id: windows-signing')
-    expect(artifactWorkflow).toContain('authenticode_available=true')
-    expect(artifactWorkflow).toContain('authenticode_available=false')
-    expect(artifactWorkflow).toContain('without Authenticode signatures')
-    expect(artifactWorkflow).toContain('Tauri updater signatures are still required')
-    expect(artifactWorkflow).toContain('WINDOWS_CODE_SIGNING_CERTIFICATE')
-    expect(artifactWorkflow).toContain('WINDOWS_CERTIFICATE')
-    expect(artifactWorkflow).toContain('Set both certificate and password secrets')
-    expect(artifactWorkflow).not.toContain('required to Authenticode-sign Windows installers')
-    expect(artifactWorkflow).toContain('./.github/scripts/configure-windows-authenticode.ps1')
-    expect(artifactWorkflow).toContain('--config src-tauri/tauri.windows-signing.conf.json')
-    expect(artifactWorkflow).toContain('pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis')
-    expect(artifactWorkflow).toContain(
-      "if: ${{ steps.windows-signing.outputs.authenticode_available == 'true' }}",
-    )
-    expect(artifactWorkflow).toContain('Validate Windows Authenticode signatures')
-    expect(artifactWorkflow).toContain('Get-AuthenticodeSignature')
-    expect(signingScript).toContain('certificateThumbprint')
-    expect(signingScript).toContain('timestampUrl')
-    expect(signingScript).toContain('WINDOWS_CODE_SIGNING_CERTIFICATE_THUMBPRINT')
+  it('requires signed update payloads on every platform and notarization on macOS', () => {
+    const release = workflow()
+    expect(release).toContain('TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}')
+    expect(release).toContain('staged/windows-x64--Ink.exe.sig')
+    expect(release).toContain('staged/linux-x64--Ink.AppImage.sig')
+    expect(release).toContain("if: runner.os == 'macOS'")
+    expect(release).toContain('codesign --verify --deep --strict')
+    expect(release).toContain('xcrun stapler validate')
+    expect(release).toContain('spctl --assess --type execute')
   })
 })
 

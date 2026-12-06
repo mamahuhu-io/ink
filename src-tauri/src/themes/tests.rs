@@ -55,3 +55,78 @@ fn library_does_not_follow_symlink_files() {
     assert!(library_at(dir.path()).unwrap().documents.is_empty());
     assert!(select_theme_at(dir.path(), "paper").is_err());
 }
+
+#[test]
+fn import_checks_extension_size_encoding_and_file_kind() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("paper.JSON");
+    fs::write(&path, THEME).unwrap();
+    assert_eq!(
+        read_theme_import(path.to_string_lossy().into_owned()).unwrap(),
+        THEME
+    );
+    let missing = dir.path().join("missing.json");
+    assert_eq!(
+        read_theme_import(missing.to_string_lossy().into_owned())
+            .err()
+            .as_deref(),
+        Some("theme_read_failed")
+    );
+    assert_eq!(
+        read_theme_import(dir.path().join("paper.css").to_string_lossy().into_owned())
+            .err()
+            .as_deref(),
+        Some("invalid_theme_file")
+    );
+    fs::write(&path, vec![b'x'; MAX_THEME_BYTES + 1]).unwrap();
+    assert_eq!(
+        read_theme_import(path.to_string_lossy().into_owned())
+            .err()
+            .as_deref(),
+        Some("invalid_theme_file")
+    );
+    fs::write(&path, [255, 254]).unwrap();
+    assert_eq!(
+        read_theme_import(path.to_string_lossy().into_owned())
+            .err()
+            .as_deref(),
+        Some("theme_read_failed")
+    );
+    fs::remove_file(&path).unwrap();
+    fs::create_dir(&path).unwrap();
+    assert_eq!(
+        read_theme_import(path.to_string_lossy().into_owned())
+            .err()
+            .as_deref(),
+        Some("invalid_theme_file")
+    );
+}
+
+#[test]
+fn incomplete_package_is_reported_without_hiding_other_themes() {
+    let dir = tempfile::tempdir().unwrap();
+    save_theme_at(dir.path(), "paper", THEME).unwrap();
+    fs::create_dir(dir.path().join("incomplete")).unwrap();
+    fs::create_dir(dir.path().join("Invalid-ID")).unwrap();
+    let result = library_at(dir.path()).unwrap();
+    assert_eq!(result.selected, "default");
+    assert_eq!(result.documents, vec![THEME]);
+    assert_eq!(result.rejected, 1);
+}
+
+#[test]
+fn nonexistent_library_is_empty_and_invalid_schema_is_not_persisted() {
+    let dir = tempfile::tempdir().unwrap();
+    let result = library_at(&dir.path().join("absent")).unwrap();
+    assert_eq!(result.selected, "default");
+    assert!(result.documents.is_empty());
+    assert_eq!(result.rejected, 0);
+    let wrong_schema = THEME.replace("schemaVersion\":1", "schemaVersion\":2");
+    assert_eq!(
+        save_theme_at(dir.path(), "paper", &wrong_schema)
+            .err()
+            .as_deref(),
+        Some("invalid_theme")
+    );
+    assert!(!dir.path().join("paper.json").exists());
+}

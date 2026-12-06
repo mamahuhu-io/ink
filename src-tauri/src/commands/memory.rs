@@ -164,4 +164,106 @@ mod tests {
 
         assert_eq!(classify_related_process(&row, 100), None);
     }
+
+    #[test]
+    fn rejects_incomplete_or_invalid_process_samples() {
+        for line in [
+            "",
+            "42",
+            "42 1",
+            "42 1 10",
+            "pid 1 10 app",
+            "42 parent 10 app",
+            "42 1 -1 app",
+        ] {
+            assert!(
+                parse_process_row(line).is_none(),
+                "accepted invalid process row"
+            );
+        }
+    }
+
+    #[test]
+    fn converts_memory_without_overflow_and_retains_process_identity() {
+        let entry = related_process_entry(
+            ProcessRow {
+                pid: 42,
+                parent_pid: 7,
+                rss_kib: u64::MAX,
+                command: "ink".into(),
+            },
+            42,
+        )
+        .unwrap();
+        assert_eq!(entry.pid, 42);
+        assert_eq!(entry.parent_pid, 7);
+        assert_eq!(entry.role, "app");
+        assert_eq!(entry.command, "ink");
+        assert_eq!(entry.rss_bytes, u64::MAX);
+    }
+
+    #[test]
+    fn distinguishes_auxiliary_roles_at_the_pid_window_boundary() {
+        for (component, role) in [
+            ("WebContent", "webkit-webcontent"),
+            ("GPU", "webkit-gpu"),
+            ("Networking", "webkit-networking"),
+            ("Other", "webkit"),
+        ] {
+            let row = ProcessRow {
+                pid: 100 + WEBKIT_AUX_PID_WINDOW,
+                parent_pid: 1,
+                rss_kib: 3,
+                command: format!("com.apple.WebKit.{component}"),
+            };
+            let entry = related_process_entry(row, 100).unwrap();
+            assert_eq!(entry.role, role);
+            assert_eq!(entry.rss_bytes, 3072);
+        }
+        for pid in [99, 100 + WEBKIT_AUX_PID_WINDOW + 1] {
+            assert!(related_process_entry(
+                ProcessRow {
+                    pid,
+                    parent_pid: 1,
+                    rss_kib: 3,
+                    command: "com.apple.WebKit.GPU".into(),
+                },
+                100
+            )
+            .is_none());
+        }
+        assert!(related_process_entry(
+            ProcessRow {
+                pid: 101,
+                parent_pid: 100,
+                rss_kib: 3,
+                command: "unrelated-process".into(),
+            },
+            100
+        )
+        .is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn samples_the_running_application_and_reports_a_consistent_total() {
+        let snapshot = get_process_memory_snapshot().unwrap();
+        assert_eq!(snapshot.current_pid, std::process::id());
+        assert!(snapshot
+            .entries
+            .iter()
+            .any(|entry| entry.pid == snapshot.current_pid && entry.role == "app"));
+        assert_eq!(
+            snapshot.total_rss_bytes,
+            snapshot
+                .entries
+                .iter()
+                .map(|entry| entry.rss_bytes)
+                .sum::<u64>()
+        );
+        assert!(snapshot
+            .entries
+            .iter()
+            .all(|entry| entry.rss_bytes % 1024 == 0));
+    }
 }

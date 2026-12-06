@@ -24,7 +24,7 @@ describe('official production release workflow', () => {
 
   it('prepares the official identity and update channel before packaging', () => {
     const release = workflow()
-    expect(release).toContain('RELEASE_TAG: ${{ github.ref_name }}')
+    expect(release).toMatch(/RELEASE_TAG: \$\{\{ github\.ref_name \}\}/u)
     expect(release).toContain('node scripts/release-production.mjs prepare')
     expect(release).toContain('node scripts/release-production.mjs rust-env >> "$GITHUB_ENV"')
     expect(release.indexOf('node scripts/release-production.mjs prepare'))
@@ -33,7 +33,7 @@ describe('official production release workflow', () => {
 
   it('requires signed update payloads on every platform and notarization on macOS', () => {
     const release = workflow()
-    expect(release).toContain('TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}')
+    expect(release).toMatch(/TAURI_SIGNING_PRIVATE_KEY: \$\{\{ secrets\.TAURI_SIGNING_PRIVATE_KEY \}\}/u)
     expect(release).toContain('staged/windows-x64--Ink.exe.sig')
     expect(release).toContain('staged/linux-x64--Ink.AppImage.sig')
     expect(release).toContain("if: runner.os == 'macOS'")

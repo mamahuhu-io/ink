@@ -36,12 +36,17 @@ test('public exports omit private sidecars while retaining required configuratio
   assert.equal(files.some(file => file.startsWith('.chunk/')), false)
   assert.equal(files.includes('package.json'), true)
   assert.equal(files.includes('src-tauri/tauri.conf.json'), true)
+  assert.equal(files.includes('.github/workflows/release-production.yml'), true)
+  assert.equal(files.includes('.github/workflows/release.yml'), false)
+  assert.equal(files.includes('.github/workflows/release-stable.yml'), false)
 })
 
 test('private checkouts still require their entire sidecar configuration', () => {
   const files = activeBrandFiles(true)
   assert.equal(files.includes('.chunk/config.json'), true)
   assert.equal(files.includes('.chunk/run-sidecar-gates-local.sh'), true)
+  assert.equal(files.includes('.github/workflows/release.yml'), true)
+  assert.equal(files.includes('.github/workflows/release-stable.yml'), true)
 })
 
 test('finds legacy names in newly added source, locale and site files', t => {

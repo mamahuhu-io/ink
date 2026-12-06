@@ -15,6 +15,7 @@ const ALL_ACTIVE_FILES = [
   'scripts/tauri-cli.mjs', 'scripts/build-release-download-page.ts',
   'site/reference/contribute.md', 'site/start/example-documents.md',
   '.github/workflows/release.yml', '.github/workflows/release-stable.yml',
+  '.github/workflows/release-production.yml',
   '.chunk/config.json', '.codacy/codacy.config.json', '.husky/pre-push',
   '.chunk/run-playwright-shards.sh', '.chunk/run-playwright-smoke.sh',
   '.chunk/run-sidecar-gates.sh', '.chunk/run-sidecar-gates-local.sh', '.chunk/run-sidecar-lane.sh',
@@ -108,7 +109,9 @@ function appleViolations(root) {
 export function activeBrandFiles(privateInfrastructurePresent) {
   return privateInfrastructurePresent
     ? ALL_ACTIVE_FILES
-    : ALL_ACTIVE_FILES.filter(file => !file.startsWith('.chunk/'))
+    : ALL_ACTIVE_FILES.filter(file => !file.startsWith('.chunk/')
+      && file !== '.github/workflows/release.yml'
+      && file !== '.github/workflows/release-stable.yml')
 }
 
 export function auditBrand(root) {

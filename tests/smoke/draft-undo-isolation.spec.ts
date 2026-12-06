@@ -14,7 +14,7 @@ async function newDraft(page: Page, mode: Mode) {
 for (const mode of ['source', 'rich'] as const) {
   test(`@smoke ${mode} draft undo and redo stay in the selected buffer`, async ({ page }) => {
     const folder = createFixtureDocumentRootCopy()
-    const redoShortcut = mode === 'source' && process.platform === 'win32' ? 'Control+y' : 'ControlOrMeta+Shift+z'
+    const redoShortcut = mode === 'source' && process.platform === 'win32' ? 'Control+y' : 'ControlOrMeta+Shift+KeyZ'
     try {
       await openFixtureDocumentRootDesktopHarness(page, folder)
       const alpha = await newDraft(page, mode)

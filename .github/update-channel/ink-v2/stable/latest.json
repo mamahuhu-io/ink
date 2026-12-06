@@ -1,0 +1,23 @@
+{
+  "version": "2.0.0",
+  "notes": "Ink 2.0.0",
+  "pub_date": "2026-12-06T16:58:30.954Z",
+  "platforms": {
+    "darwin-aarch64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSYnl0dXduZEVNRTZqbXVUeERZK2dBNHhCZVFXQTBzaTlGUU1Jb0lNVjlkTEdPakJscEZjLzR0UGE4aE14bTFyV2drOVQwZVdTNGtjZmJYUW1PTXk2aGlXa3RLa05GZmdFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTc1ODU4CWZpbGU6SW5rLmFwcC50YXIuZ3oKelZmUHlhclZxS1pyNVJRME1MS3lFOFBrRzkxQXFmaWtXcGpaYUc0ZHlSSzU1REZVK3NMVUZ0U2dDa0FUR1R2K2pIeThsMjNrbEFFb1FKeEFTd1I2RFE9PQo=",
+      "url": "https://github.com/mamahuhu-io/ink/releases/download/v2.0.0/macos-arm64--Ink.app.tar.gz"
+    },
+    "darwin-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSYnl0dXduZEVNRS94Z0RWVVBCTlFGc0tIL1BBLzRZNTBlZkFqYnlLMm9TYjMzSUNKU093UUhJWERMVmRDVG8zTk1BL2p1bUdoYUtGTFVsUE4vVktVQ1RvQ1BBSGVqTWdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTc1ODY4CWZpbGU6SW5rLmFwcC50YXIuZ3oKNnVKYTVscUQ2bkFHMjFXOGJtdTVaNFNlY1dGQXlCNGNyM0Fxd3d1SHlMa09CaGY4ZnRVMDkxd21yUFhFMWc1Mlg4SUtMZHY4WTQ2bEErZC8zT2FMRGc9PQo=",
+      "url": "https://github.com/mamahuhu-io/ink/releases/download/v2.0.0/macos-x64--Ink.app.tar.gz"
+    },
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSYnl0dXduZEVNRThCdzBvNnNqVmNBU3pmaW9CWEZ5d3ZKSG1XMjY4VkNhQ1VKdWk3S0NWc3J4QXQ4TjZNcVU5SU1NWUhNenA1VkRTb0JsaTRxamJic3RZTFhOS1N5cHd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTc2MjQ2CWZpbGU6SW5rXzIuMC4wX3g2NC1zZXR1cC5leGUKSXltVzNtVmFVdU5GbjhKalQydUdwMEY3TkZZMGZQVjhrZXRSMEsvOHdoS1F3d2ZoYUJKNXJ6WE52SGxKZFBEcmVnT3UwYUhSYktHWmJqZXZaTHZ5Q0E9PQo=",
+      "url": "https://github.com/mamahuhu-io/ink/releases/download/v2.0.0/windows-x64--Ink.exe"
+    },
+    "linux-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSYnl0dXduZEVNRXdJWEVwYUhtTnd0NmJ6R21sODF6TVVYalNoYmhQRzRIalVMdGJVMlNuRFJQc0dzd0pLcisyN0Jwc1pnQ3h1NDFvQ2tzRFhKT0dVUWczRHFDTlVIL2dvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTc1ODY3CWZpbGU6SW5rXzIuMC4wX2FtZDY0LkFwcEltYWdlCkZQODBVZnBRdndSZFJkRHlDNjBYV1FkbFZqb0x0OUMyMnRqbHh5ZlZzWUt5c20rc3VhRHBwVkRHVld5ekNoYlRqSnpKeFEwbHUrbFV5Umxwa2xiREFRPT0K",
+      "url": "https://github.com/mamahuhu-io/ink/releases/download/v2.0.0/linux-x64--Ink.AppImage"
+    }
+  }
+}
